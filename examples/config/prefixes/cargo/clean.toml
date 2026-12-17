@@ -1,0 +1,11 @@
+# cargo clean only removes build artifacts such as target/ from the current
+# project. It does not run build scripts or need dependency downloads, so only
+# the current directory is writable and the network stays unavailable. If a
+# project configures a target directory outside the project, grant that path
+# explicitly.
+readable = [
+    "~/.cargo/bin",
+    "~/.rustup",
+]
+writable = ["."]
+network = false

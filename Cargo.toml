@@ -5,6 +5,7 @@ edition = "2021"
 description = "Run commands inside bubblewrap sandboxes selected by command prefix"
 
 [dependencies]
+clap = "4"
 globset = "0.4"
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }

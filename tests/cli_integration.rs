@@ -304,6 +304,57 @@ fn variants_can_remove_a_write_grant_and_network_is_opt_in() {
 }
 
 #[test]
+fn readonly_treats_writable_grants_as_readable_and_keeps_other_settings() {
+    let fixture = Fixture::new();
+    fixture.write_rule(
+        "fakecmd.toml",
+        r#"
+readable = ["."]
+writable = ["writable-dir"]
+network = true
+
+[env]
+set = { RO_VAR = "kept-value" }
+
+[variant.extra]
+includes = ["--extra"]
+writable = ["writable-dir", "~/readable-dir"]
+"#,
+    );
+
+    let output = fixture.run(&["--readonly", "fakecmd", "--extra"]);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let args = capture(&output).args;
+
+    assert!(!args.iter().any(|arg| arg == "--bind"));
+    assert!(has_ro_bind(
+        &args,
+        &fs::canonicalize(fixture.project.join("writable-dir")).unwrap(),
+        &fixture.project.join("writable-dir")
+    ));
+    assert!(has_ro_bind(
+        &args,
+        &fs::canonicalize(fixture.home.join("readable-dir")).unwrap(),
+        &fixture.home.join("readable-dir")
+    ));
+    assert!(!args.iter().any(|arg| arg == "--unshare-net"));
+    assert_eq!(setenv_map(&args).get("RO_VAR").unwrap(), "kept-value");
+
+    let output = fixture.run(&["fakecmd", "--readonly"]);
+    assert!(output.status.success());
+    let args = capture(&output).args;
+    assert!(has_bind(
+        &args,
+        &fs::canonicalize(fixture.project.join("writable-dir")).unwrap(),
+        &fixture.project.join("writable-dir")
+    ));
+}
+
+#[test]
 fn an_unmatched_command_runs_nothing_without_a_fallback() {
     let fixture = Fixture::new();
     let output = fixture.run(&["fakecmd"]);
@@ -394,6 +445,61 @@ fn check_config_validates_without_needing_to_run_anything() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("unknown field"), "{stderr}");
     assert!(stderr.contains("configuration check failed"), "{stderr}");
+}
+
+#[test]
+fn init_writes_default_fallback_and_creates_prefixes() {
+    let fixture = Fixture::new();
+    fs::remove_dir_all(&fixture.config_root).unwrap();
+    fs::remove_file(fixture.bin.join("bwrap")).unwrap();
+
+    let output = fixture.run(&["--init"]);
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(fixture.config_root.join("prefixes").is_dir());
+    let fallback_path = fixture.config_root.join("fallbacks/default.toml");
+    let expected = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/config/fallbacks/default.toml"),
+    )
+    .unwrap();
+    assert_eq!(fs::read_to_string(&fallback_path).unwrap(), expected);
+
+    // Re-running init does not overwrite an existing user-edited fallback.
+    fs::write(&fallback_path, "network = true\n").unwrap();
+    let output = fixture.run(&["--init"]);
+    assert!(output.status.success());
+    assert_eq!(
+        fs::read_to_string(&fallback_path).unwrap(),
+        "network = true\n"
+    );
+}
+
+#[test]
+fn init_without_a_known_configuration_directory_writes_nothing() {
+    let temp = tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_bwa"))
+        .arg("--init")
+        .current_dir(temp.path())
+        .env_clear()
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("configuration directory"));
+    assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
+
+    let output = Command::new(env!("CARGO_BIN_EXE_bwa"))
+        .arg("--init")
+        .current_dir(temp.path())
+        .env_clear()
+        .env("HOME", "relative-home")
+        .env("XDG_CONFIG_HOME", "relative-xdg")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
 }
 
 #[test]

@@ -1,32 +1,9 @@
-use std::ffi::{OsStr, OsString};
-use std::os::unix::ffi::OsStrExt;
+use std::ffi::OsString;
 
-use crate::error::{BwaError, Result};
+use clap::error::ErrorKind;
+use clap::{Arg, ArgAction, Command};
+
 use crate::util::is_literal_component;
-
-pub const HELP: &str = "\
-bwa - run a command inside a bubblewrap sandbox selected by its prefix
-
-USAGE:
-    bwa [OPTIONS] [--] <program> [args...]
-    bwa --check-config
-    bwa --help
-    bwa --version
-
-OPTIONS (recognized only before <program>):
-    --fallback=<name>   Use fallbacks/<name>.toml when no prefix rule matches.
-                        To a trusted caller: place -- before untrusted arguments
-                        so the agent cannot supply this or other bwa options.
-    --dry-run           Print the shell-quoted bwrap command; do not run it.
-                        The output includes environment values.
-    --explain           Describe the selected rule, grants, and environment.
-    --check-config      Validate every rule and fallback, then exit.
-    --help              Show this help.
-    --version           Show the version.
-
-Everything after the first non-option token is passed to the command unchanged.
-Use -- to end bwa's options when the program itself begins with a dash.
-";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -34,110 +11,63 @@ pub enum Mode {
     DryRun,
     Explain,
     CheckConfig,
-    Help,
-    Version,
+    Init,
 }
 
 #[derive(Debug)]
 pub struct Cli {
     pub mode: Mode,
     pub fallback: Option<OsString>,
+    pub readonly: bool,
     pub command: Vec<OsString>,
 }
 
-pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Cli> {
-    let args: Vec<OsString> = args.into_iter().collect();
-    let mut fallback: Option<OsString> = None;
-    let mut dry_run = false;
-    let mut explain = false;
-    let mut check_config = false;
-    let mut index = 0;
+pub fn parse(
+    args: impl IntoIterator<Item = OsString>,
+) -> std::result::Result<Cli, clap::Error> {
+    let mut command = cli_command();
+    let matches = command.try_get_matches_from_mut(
+        std::iter::once(OsString::from("bwa")).chain(args),
+    )?;
 
-    while index < args.len() {
-        let arg = &args[index];
-        let bytes = arg.as_bytes();
-
-        if bytes == b"--" {
-            index += 1;
-            break;
-        }
-        if bytes == b"--help" || bytes == b"-h" {
-            return Ok(Cli {
-                mode: Mode::Help,
-                fallback: None,
-                command: Vec::new(),
-            });
-        }
-        if bytes == b"--version" || bytes == b"-V" {
-            return Ok(Cli {
-                mode: Mode::Version,
-                fallback: None,
-                command: Vec::new(),
-            });
-        }
-        if bytes == b"--check-config" {
-            check_config = true;
-            index += 1;
-            continue;
-        }
-        if bytes == b"--dry-run" {
-            dry_run = true;
-            index += 1;
-            continue;
-        }
-        if bytes == b"--explain" {
-            explain = true;
-            index += 1;
-            continue;
-        }
-        if bytes == b"--fallback" {
-            let Some(value) = args.get(index + 1) else {
-                return Err(BwaError::usage("--fallback requires a name"));
-            };
-            validate_fallback_name(value)?;
-            fallback = Some(value.clone());
-            index += 2;
-            continue;
-        }
-        if let Some(rest) = bytes.strip_prefix(b"--fallback=") {
-            let value = OsStr::from_bytes(rest).to_os_string();
-            validate_fallback_name(&value)?;
-            fallback = Some(value);
-            index += 1;
-            continue;
-        }
-        if bytes.len() > 1 && bytes[0] == b'-' {
-            return Err(BwaError::usage(format!(
-                "unknown option '{}'; options are recognized only before the program",
-                arg.to_string_lossy()
-            )));
-        }
-
-        break;
-    }
-
-    let command = args[index..].to_vec();
-
-    if check_config {
-        if !command.is_empty() || fallback.is_some() || dry_run || explain {
-            return Err(BwaError::usage(
-                "--check-config cannot be combined with a command or other options",
+    let fallback = matches.get_one::<OsString>("fallback").cloned();
+    if let Some(name) = &fallback {
+        if !is_literal_component(name) {
+            return Err(command.error(
+                ErrorKind::ValueValidation,
+                format!(
+                    "invalid fallback name '{}': it must be one path component, not '.' or '..'",
+                    name.to_string_lossy()
+                ),
             ));
         }
+    }
+
+    let readonly = matches.get_flag("readonly");
+    let dry_run = matches.get_flag("dry-run");
+    let explain = matches.get_flag("explain");
+    let check_config = matches.get_flag("check-config");
+    let init = matches.get_flag("init");
+    let command = matches
+        .get_many::<OsString>("program")
+        .map(|values| values.cloned().collect::<Vec<_>>())
+        .unwrap_or_default();
+
+    if check_config {
         return Ok(Cli {
             mode: Mode::CheckConfig,
             fallback: None,
+            readonly: false,
             command: Vec::new(),
         });
     }
-
-    if dry_run && explain {
-        return Err(BwaError::usage(
-            "--dry-run and --explain cannot be used together",
-        ));
-    }
-    if command.is_empty() {
-        return Err(BwaError::usage("no program specified; try 'bwa --help'"));
+    if init {
+        return Ok(Cli {
+            mode: Mode::Init,
+            fallback: None,
+            readonly: false,
+            command: Vec::new(),
+        });
     }
 
     let mode = if dry_run {
@@ -151,26 +81,94 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Cli> {
     Ok(Cli {
         mode,
         fallback,
+        readonly,
         command,
     })
 }
 
-fn validate_fallback_name(name: &OsStr) -> Result<()> {
-    if is_literal_component(name) {
-        Ok(())
-    } else {
-        Err(BwaError::usage(format!(
-            "invalid fallback name '{}': it must be one path component, not '.' or '..'",
-            name.to_string_lossy()
-        )))
-    }
+fn cli_command() -> Command {
+    Command::new("bwa")
+        .version(env!("CARGO_PKG_VERSION"))
+        .about("Run a command inside a bubblewrap sandbox selected by its prefix")
+        .after_help(
+            "Everything after the first non-option token is passed to the command \
+             unchanged.\nUse -- to end bwa's options when the program itself begins \
+             with a dash.",
+        )
+        .arg(
+            Arg::new("fallback")
+                .long("fallback")
+                .value_name("name")
+                .value_parser(clap::value_parser!(OsString))
+                .help("Use fallbacks/<name>.toml when no prefix rule matches")
+                .long_help(
+                    "Use fallbacks/<name>.toml when no prefix rule matches.\n\
+                     To a trusted caller: place -- before untrusted arguments so \
+                     the agent cannot supply this or other bwa options.",
+                ),
+        )
+        .arg(
+            Arg::new("readonly")
+                .long("readonly")
+                .action(ArgAction::SetTrue)
+                .help("Treat all configured writable paths as read-only"),
+        )
+        .arg(
+            Arg::new("dry-run")
+                .long("dry-run")
+                .action(ArgAction::SetTrue)
+                .conflicts_with("explain")
+                .help("Print the shell-quoted bwrap command; do not run it")
+                .long_help(
+                    "Print the shell-quoted bwrap command; do not run it.\n\
+                     The output includes environment values.",
+                ),
+        )
+        .arg(
+            Arg::new("explain")
+                .long("explain")
+                .action(ArgAction::SetTrue)
+                .help("Describe the selected rule, grants, and environment"),
+        )
+        .arg(
+            Arg::new("check-config")
+                .long("check-config")
+                .action(ArgAction::SetTrue)
+                .conflicts_with_all([
+                    "fallback", "readonly", "dry-run", "explain", "init", "program",
+                ])
+                .help("Validate every rule and fallback, then exit"),
+        )
+        .arg(
+            Arg::new("init")
+                .long("init")
+                .action(ArgAction::SetTrue)
+                .conflicts_with_all([
+                    "fallback",
+                    "readonly",
+                    "dry-run",
+                    "explain",
+                    "check-config",
+                    "program",
+                ])
+                .help("Create prefixes/ and write fallbacks/default.toml, then exit"),
+        )
+        .arg(
+            Arg::new("program")
+                .value_name("program")
+                .num_args(1..)
+                .required_unless_present_any(["check-config", "init"])
+                .trailing_var_arg(true)
+                .value_parser(clap::value_parser!(OsString))
+                .help("Command to run and its arguments"),
+        )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn parse_strs(args: &[&str]) -> Result<Cli> {
+    fn parse_strs(args: &[&str]) -> std::result::Result<Cli, clap::Error> {
         parse(args.iter().map(OsString::from))
     }
 
@@ -206,6 +204,27 @@ mod tests {
     fn fallback_value_must_be_a_component() {
         assert!(parse_strs(&["--fallback=../escape", "git"]).is_err());
         assert!(parse_strs(&["--fallback", "default", "git"]).is_ok());
+    }
+
+    #[test]
+    fn readonly_is_a_bwa_option_only_before_the_program() {
+        let cli = parse_strs(&["--readonly", "git", "status"]).unwrap();
+        assert!(cli.readonly);
+        assert_eq!(cli.mode, Mode::Run);
+
+        let cli = parse_strs(&["--", "--readonly"]).unwrap();
+        assert!(!cli.readonly);
+        assert_eq!(cli.command, vec![OsString::from("--readonly")]);
+        assert!(parse_strs(&["--check-config", "--readonly"]).is_err());
+    }
+
+    #[test]
+    fn init_is_standalone() {
+        assert_eq!(parse_strs(&["--init"]).unwrap().mode, Mode::Init);
+        assert!(parse_strs(&["--init", "git"]).is_err());
+        assert!(parse_strs(&["--init", "--check-config"]).is_err());
+        assert!(parse_strs(&["--init", "--fallback=default"]).is_err());
+        assert!(parse_strs(&["--", "--init"]).unwrap().mode == Mode::Run);
     }
 
     #[test]

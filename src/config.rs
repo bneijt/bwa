@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use globset::Glob;
@@ -112,6 +113,8 @@ impl RawRule {
     }
 }
 
+const DEFAULT_FALLBACK_TOML: &str = include_str!("../examples/config/fallbacks/default.toml");
+
 pub fn config_root() -> Result<PathBuf> {
     BaseDirectories::with_prefix("bwa")
         .get_config_home()
@@ -120,6 +123,88 @@ pub fn config_root() -> Result<PathBuf> {
                 "cannot locate the XDG configuration directory: no home directory is available",
             )
         })
+}
+
+#[derive(Debug)]
+pub struct InitResult {
+    pub config_root: PathBuf,
+    pub prefixes_root: PathBuf,
+    pub fallback_path: PathBuf,
+    pub fallback_written: bool,
+}
+
+/// Create the configuration layout from the checked-in example fallback.
+/// Refuse to write anything unless the XDG configuration directory is known
+/// from an absolute XDG_CONFIG_HOME or HOME.
+pub fn init() -> Result<InitResult> {
+    let xdg_known = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .is_some_and(|path| path.is_absolute());
+    let home_known = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .is_some_and(|path| path.is_absolute());
+    if !xdg_known && !home_known {
+        return Err(BwaError::config(
+            "cannot locate the XDG configuration directory: neither XDG_CONFIG_HOME nor HOME is set to an absolute path",
+        ));
+    }
+
+    let config_root = config_root()?;
+    if !config_root.is_absolute() {
+        return Err(BwaError::config(format!(
+            "cannot initialize unknown configuration directory '{}': expected an absolute path",
+            config_root.display()
+        )));
+    }
+
+    let prefixes = prefixes_root(&config_root);
+    let fallbacks = fallbacks_root(&config_root);
+    let fallback = fallback_path(&config_root, OsStr::new("default"))?;
+
+    fs::create_dir_all(&prefixes).map_err(|error| {
+        BwaError::config(format!(
+            "cannot create configuration directory '{}': {error}",
+            prefixes.display()
+        ))
+    })?;
+    fs::create_dir_all(&fallbacks).map_err(|error| {
+        BwaError::config(format!(
+            "cannot create configuration directory '{}': {error}",
+            fallbacks.display()
+        ))
+    })?;
+
+    let fallback_written = match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&fallback)
+    {
+        Ok(mut file) => {
+            file.write_all(DEFAULT_FALLBACK_TOML.as_bytes())
+                .and_then(|()| file.flush())
+                .map_err(|error| {
+                    BwaError::config(format!(
+                        "cannot write fallback file '{}': {error}",
+                        fallback.display()
+                    ))
+                })?;
+            true
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => false,
+        Err(error) => {
+            return Err(BwaError::config(format!(
+                "cannot create fallback file '{}': {error}",
+                fallback.display()
+            )));
+        }
+    };
+
+    Ok(InitResult {
+        config_root,
+        prefixes_root: prefixes,
+        fallback_path: fallback,
+        fallback_written,
+    })
 }
 
 pub fn prefixes_root(config_root: &Path) -> PathBuf {

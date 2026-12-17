@@ -1,3 +1,66 @@
 # Used only when the trusted caller passes --fallback=default and no prefix rule
 # matched. With no fields set, built-in defaults apply: read-only current
 # directory, no network, no writable host paths, and the baseline environment.
+#
+# Every field below is optional; its built-in default is shown. Unknown fields
+# are errors. Uncomment and adjust the fields you need.
+#
+# readable = ["."]
+#   Host paths mounted read-only. Default: ["."]. Setting the field replaces
+#   the default; readable = [] removes the working directory grant. Each entry
+#   is a nonempty literal path string (no globs or variable expansion):
+#     - an absolute path, used as written (e.g. "/usr/share/foo");
+#     - "~" or "~/..." for the caller's HOME (other "~user/..." forms are
+#       rejected);
+#     - any other path, relative to the caller's working directory (e.g. ".").
+#   Missing paths are skipped; other filesystem errors fail the command.
+#
+# writable = []
+#   Host paths mounted read-write. Default: []. Uses the same path syntax and
+#   constraints as readable. Writable paths are also readable and take
+#   precedence over read-only grants.
+#
+# network = false
+#   Boolean, default false. false gives a separate network namespace; true
+#   shares the host network. There is no partial or per-destination filtering.
+#
+# [env]
+#   Optional table for the child environment. Built-in defaults already copy
+#   PATH HOME USER LOGNAME SHELL TERM COLORTERM LANG TZ EDITOR VISUAL PAGER and
+#   LC_* when present, and set TMPDIR=/tmp. PWD is always fixed by bwa to the
+#   sandbox's starting directory and cannot be overridden or unset.
+#
+#   inherit = ["VAR_NAME"]
+#     Exact host environment variable names to copy. Default: []. Missing host
+#     names are skipped. Names must be nonempty and cannot contain "=" or NUL.
+#
+#   inherit_patterns = ["LC_*"]
+#     Glob patterns matched against host environment variable names, not
+#     values. Default: []. Invalid globs are errors. "*" copies the entire host
+#     environment and is discouraged because it can expose secrets and
+#     override TMPDIR.
+#
+#   set = { VAR_NAME = "literal value" }
+#     Literal environment variables to set. Default: {}. Values are strings and
+#     cannot contain NUL. Variable names follow the same rules as inherit.
+#
+#   unset = ["VAR_NAME"]
+#     Variable names to remove after inheritance and setting. Default: [].
+#
+# [variant.<name>]
+#   Optional named overrides. Use one or more variant tables to change the
+#   profile for particular command arguments. A variant inherits the base
+#   profile and can override readable, writable, network, and [env] fields;
+#   arrays and scalars replace the base value, while env.set entries merge by
+#   name (use env.unset to remove one). Variants cannot contain nested variants.
+#
+#   includes = ["--flag", "value"]
+#     Required, nonempty list of unique literal argument tokens, none
+#     containing NUL. For a fallback, matching looks at the arguments after the
+#     program token. All listed tokens must occur somewhere after the prefix
+#     (in any order); matching does not parse flags, so "-m --flag" counts as
+#     containing "--flag". The matching variant with the largest number of
+#     includes wins; a tie is an error naming the file and variants.
+#
+#   The same readable, writable, network, and [env] fields described above may
+#   be set inside a variant, with the same syntax and validation.

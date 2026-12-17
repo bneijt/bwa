@@ -29,18 +29,12 @@ fn main() {
 }
 
 fn run() -> Result<i32> {
-    let cli = cli::parse(std::env::args_os().skip(1))?;
+    let cli = match cli::parse(std::env::args_os().skip(1)) {
+        Ok(cli) => cli,
+        Err(error) => error.exit(),
+    };
 
     match cli.mode {
-        Mode::Help => {
-            write_stdout(cli::HELP.as_bytes())?;
-            Ok(0)
-        }
-        Mode::Version => {
-            let version = format!("bwa {}\n", env!("CARGO_PKG_VERSION"));
-            write_stdout(version.as_bytes())?;
-            Ok(0)
-        }
         Mode::CheckConfig => {
             let config_root = config::config_root()?;
             let summary = config::validate_config_tree(&config_root)?;
@@ -63,6 +57,20 @@ fn run() -> Result<i32> {
                 Ok(2)
             }
         }
+        Mode::Init => {
+            let result = config::init()?;
+            println!("configuration directory: {}", result.config_root.display());
+            println!("prefixes directory: {}", result.prefixes_root.display());
+            if result.fallback_written {
+                println!("wrote {}", result.fallback_path.display());
+            } else {
+                println!(
+                    "kept existing fallback {}",
+                    result.fallback_path.display()
+                );
+            }
+            Ok(0)
+        }
         Mode::Run | Mode::DryRun | Mode::Explain => {
             let host_env: BTreeMap<OsString, OsString> = std::env::vars_os().collect();
             let config_root = config::config_root()?;
@@ -73,6 +81,7 @@ fn run() -> Result<i32> {
                 &config_root,
                 &cli.command,
                 cli.fallback.as_deref(),
+                cli.readonly,
                 &host_env,
                 &cwd,
             )?;
@@ -94,7 +103,7 @@ fn run() -> Result<i32> {
                     exec::run(&run_plan, &bwrap)?;
                     Ok(0)
                 }
-                Mode::Help | Mode::Version | Mode::CheckConfig => unreachable!(),
+                Mode::CheckConfig | Mode::Init => unreachable!(),
             }
         }
     }

@@ -5,7 +5,9 @@
 # Only Rustup/Cargo shims and the mutable download caches are exposed. The
 # Cargo home is deliberately not mounted wholesale: Cargo configuration and
 # credentials stay out of reach. Add the specific files needed for private
-# registries if your builds require them.
+# registries if your builds require them. This is the default profile for cargo;
+# only subcommands with different needs, such as cargo clean and cargo run, get
+# their own rule.
 readable = [
     "~/.cargo/bin",
     "~/.rustup",

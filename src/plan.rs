@@ -27,6 +27,7 @@ pub fn build(
     config_root: &Path,
     command: &[OsString],
     fallback: Option<&OsStr>,
+    readonly: bool,
     host_env: &BTreeMap<OsString, OsString>,
     cwd: &Path,
 ) -> Result<RunPlan> {
@@ -34,7 +35,11 @@ pub fn build(
         return Err(BwaError::usage("no program specified"));
     }
 
-    let selection = selection::select(config_root, command, fallback)?;
+    let mut selection = selection::select(config_root, command, fallback)?;
+    if readonly {
+        let writable = std::mem::take(&mut selection.profile.writable);
+        selection.profile.readable.extend(writable);
+    }
     let home = host_env.get(OsStr::new("HOME")).map(PathBuf::from);
 
     let mut mounts = MountPlan::build(

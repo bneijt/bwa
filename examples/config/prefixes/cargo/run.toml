@@ -1,0 +1,12 @@
+# cargo run builds and runs the project binary. Writes are confined to the
+# current working directory (for target/ and lockfile updates); the Cargo
+# download caches are read-only, so dependencies must already be populated.
+# The built program still receives the network like the default cargo profile.
+readable = [
+    "~/.cargo/bin",
+    "~/.rustup",
+    "~/.cargo/registry",
+    "~/.cargo/git",
+]
+writable = ["."]
+network = true

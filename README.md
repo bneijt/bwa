@@ -32,12 +32,15 @@ cargo build --release
 cargo install --path .
 ```
 
-Copy and review the example rules (adjust `XDG_CONFIG_HOME` if you use it):
+Start with a simple fallback configuration only:
 
 ```sh
-mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/bwa"
-cp -r examples/config/prefixes examples/config/fallbacks \
-  "${XDG_CONFIG_HOME:-$HOME/.config}/bwa/"
+bwa --init
+```
+
+Then consider copying more rules from the examples:
+```sh
+cp -r examples/config/prefixes/* "${XDG_CONFIG_HOME:-$HOME/.config}/bwa/prefixes/"
 ```
 
 The examples are starting points. In particular, a rule only grants what it
@@ -81,8 +84,9 @@ program.
 ## Command line
 
 ```text
-bwa [--fallback=<name>] [--dry-run | --explain] [--] <program> [args...]
+bwa [--fallback=<name>] [--readonly] [--dry-run | --explain] [--] <program> [args...]
 bwa --check-config
+bwa --init
 bwa --help
 bwa --version
 ```
@@ -101,6 +105,13 @@ given, bwa exits with an error without running anything.
 The fallback file uses the same profile schema as a rule, including variants.
 Because there is no prefix, variant triggers for a fallback are matched against
 the arguments after the program token.
+
+### `--readonly`
+
+Treat every configured writable path as a readable path instead and leave the
+writable grant list empty. All other settings, including the selected rule or
+fallback, variant, network policy, and environment, are unchanged. This also
+applies to grants introduced by the selected variant.
 
 ### `--dry-run`
 
@@ -130,6 +141,15 @@ is matched.
 
 Normal invocations parse only the rule or fallback that is selected; an
 unrelated broken rule does not prevent a command from running.
+
+### `--init`
+
+Create the configuration layout under the XDG configuration root: the
+`prefixes/` directory and `fallbacks/default.toml` with the documented example
+fallback. An existing `fallbacks/default.toml` is left unchanged. If no
+configuration directory can be determined from an absolute `XDG_CONFIG_HOME`
+or `HOME`, `--init` writes nothing and exits with status 2. It does not require
+a command or bwrap.
 
 ### Exit status
 
