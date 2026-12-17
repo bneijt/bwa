@@ -1,0 +1,5 @@
+# Key generation writes to the current directory (or stdout) and uses the
+# baseline OpenSSL configuration and random devices. It has no network access.
+# The generated key is intentionally not granted access to ~/.ssh; write it to
+# the project only if that is where you want it.
+writable = ["."]

@@ -1,0 +1,7 @@
+# A bare `uv export` re-locks before exporting, so it receives the same writes
+# and network access as `uv lock`. With --frozen or --locked the command is
+# read-only with respect to uv.lock, but this rule does not distinguish those
+# flags; narrow it with variants if you want that distinction enforced.
+readable = ["~/.config/uv", "~/.local/share/uv/python"]
+writable = [".", "~/.cache/uv"]
+network = true

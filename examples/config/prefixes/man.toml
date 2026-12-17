@@ -1,0 +1,8 @@
+# Manual pages live under /usr, which is already in the baseline. These optional
+# system/cache files are skipped if absent. No project files are exposed.
+readable = [
+    "/etc/man_db.conf",
+    "/etc/man.conf",
+    "/etc/manpath.config",
+    "/var/cache/man",
+]

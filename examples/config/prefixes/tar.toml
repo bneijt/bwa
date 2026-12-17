@@ -1,0 +1,3 @@
+# Read-only archive inspection, for example `tar -tf archive.tar`. Extraction
+# needs a writable destination and is intentionally not granted by this rule.
+readable = ["."]

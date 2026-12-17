@@ -1,0 +1,5 @@
+# Online scanning sends dependency names, versions, and file hashes to
+# OSV.dev. The project is readable; no host paths are writable and no local
+# offline database is exposed.
+readable = ["."]
+network = true

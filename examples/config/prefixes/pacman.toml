@@ -1,0 +1,4 @@
+# Read-only package queries such as `pacman -Qi`. The package database is
+# mounted read-only and the network is unavailable, so transactions cannot run
+# under this rule.
+readable = ["/etc/pacman.conf", "/var/lib/pacman"]

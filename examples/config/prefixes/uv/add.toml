@@ -1,0 +1,5 @@
+# Adding a dependency updates pyproject.toml, uv.lock, and usually the project
+# environment, so the project directory and the uv cache are writable.
+readable = ["~/.config/uv", "~/.local/share/uv/python"]
+writable = [".", "~/.cache/uv"]
+network = true

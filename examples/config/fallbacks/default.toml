@@ -1,0 +1,3 @@
+# Used only when the trusted caller passes --fallback=default and no prefix rule
+# matched. With no fields set, built-in defaults apply: read-only current
+# directory, no network, no writable host paths, and the baseline environment.

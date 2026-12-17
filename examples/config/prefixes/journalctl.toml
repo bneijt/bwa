@@ -1,0 +1,10 @@
+# Local journal reads and follows. Host log paths are not part of the default
+# runtime baseline, so they are granted only for journal commands. Whether the
+# entries are readable still depends on the host's normal permissions.
+readable = [
+    "/var/log/journal",
+    "/run/log/journal",
+    "/etc/machine-id",
+    "/etc/systemd/journald.conf",
+    "/etc/systemd/journald.conf.d",
+]

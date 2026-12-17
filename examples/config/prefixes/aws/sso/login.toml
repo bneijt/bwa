@@ -1,0 +1,16 @@
+# Authenticate an AWS IAM Identity Center session. The default browser flow
+# needs a desktop session that bwa does not expose; use --use-device-code or
+# copy the printed URL for the interactive part.
+#
+# ~/.aws is readable for configuration and existing credentials. Only the
+# token/cache directories are writable. They must already exist; missing paths
+# are skipped, so create them once outside bwa if this is a first login.
+readable = ["~/.aws"]
+writable = [
+    "~/.aws/sso/cache",
+    "~/.aws/cli/cache",
+]
+network = true
+
+[env]
+inherit = ["AWS_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION"]

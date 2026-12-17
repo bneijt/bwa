@@ -1,0 +1,3 @@
+# Moves are confined to the current directory. Grant other source or
+# destination paths explicitly if needed.
+writable = ["."]

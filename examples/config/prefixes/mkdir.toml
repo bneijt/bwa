@@ -1,0 +1,2 @@
+# Directory creation is confined to the current directory.
+writable = ["."]

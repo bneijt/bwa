@@ -1,0 +1,8 @@
+# npm audit reads project metadata and registry configuration, sends dependency
+# data to the configured registry, and uses a cache in the private /tmp rather
+# than writing to the host's ~/.npm directory.
+readable = [".", "~/.npmrc", "/etc/npmrc"]
+network = true
+
+[env]
+set = { npm_config_cache = "/tmp/npm-cache" }

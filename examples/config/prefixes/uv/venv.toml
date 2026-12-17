@@ -1,0 +1,6 @@
+# uv needs the project (for .venv), its cache, configuration, and normally an
+# existing managed Python. Installing a new managed Python would require write
+# access to ~/.local/share/uv/python, which this conservative profile omits.
+readable = ["~/.config/uv", "~/.local/share/uv/python"]
+writable = [".", "~/.cache/uv"]
+network = true

@@ -1,0 +1,4 @@
+# Locking resolves dependencies and updates uv.lock in the current project.
+readable = ["~/.config/uv", "~/.local/share/uv/python"]
+writable = [".", "~/.cache/uv"]
+network = true

@@ -1,0 +1,7 @@
+# terraform init writes workspace files and may use a provider plugin cache,
+# Terraform's CLI configuration, and its checkpoint files. Providers and
+# modules are downloaded over the network. Credentials for remote backends are
+# not exposed here; add those explicitly if your configuration needs them.
+readable = ["~/.terraformrc", "~/.config/terraform"]
+writable = [".", "~/.terraform.d"]
+network = true

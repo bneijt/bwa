@@ -1,0 +1,7 @@
+# prek run executes hooks defined by the project, and those hooks can run
+# arbitrary commands. The cache holds downloaded hook environments and
+# toolchains. Extra toolchains or caches used by particular hooks may need
+# additional readable/writable paths.
+readable = ["~/.config/prek"]
+writable = [".", "~/.cache/prek"]
+network = true

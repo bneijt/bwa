@@ -1,0 +1,21 @@
+# Cargo builds, checks, tests, and runs project code. Build scripts and proc
+# macros execute inside the sandbox. The current directory is writable so
+# target/ and lockfile updates work.
+#
+# Only Rustup/Cargo shims and the mutable download caches are exposed. The
+# Cargo home is deliberately not mounted wholesale: Cargo configuration and
+# credentials stay out of reach. Add the specific files needed for private
+# registries if your builds require them.
+readable = [
+    "~/.cargo/bin",
+    "~/.rustup",
+]
+writable = [
+    ".",
+    "~/.cargo/registry",
+    "~/.cargo/git",
+    "~/.cargo/.global-cache",
+    "~/.cargo/.package-cache",
+    "~/.cargo/.package-cache-mutate",
+]
+network = true

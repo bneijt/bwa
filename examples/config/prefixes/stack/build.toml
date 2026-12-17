@@ -1,0 +1,7 @@
+# Stack builds compile project code and run generated setup programs inside
+# the sandbox. Both the classic Stack root (~/.stack) and the XDG layout
+# (~/.local/share/stack with configuration under ~/.config/stack) are covered.
+# Paths that do not exist are skipped.
+readable = ["~/.config/stack"]
+writable = [".", "~/.stack", "~/.local/share/stack"]
+network = true

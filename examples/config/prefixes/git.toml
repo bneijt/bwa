@@ -1,0 +1,4 @@
+# Generic git commands: the working tree and git configuration are readable,
+# but nothing is writable and the network is unavailable. Commands that need
+# more get their own longer prefix or a variant.
+readable = [".", "~/.gitconfig", "~/.config/git", "/etc/gitconfig"]

@@ -1,0 +1,5 @@
+# Hurl reads test files from the project and optional user configuration, and
+# makes HTTP requests. Output files (reports, downloaded bodies) are not
+# writable under this rule unless you add a grant.
+readable = [".", "~/.config/hurl"]
+network = true

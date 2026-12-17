@@ -1,0 +1,20 @@
+# SSH client only: there is no working-directory access because readable is set
+# explicitly and does not contain ".". Missing configuration paths are skipped.
+readable = [
+    "~/.ssh",
+    "/etc/ssh/ssh_config",
+    "/etc/ssh/ssh_config.d",
+]
+network = true
+
+[env]
+inherit = ["SSH_AUTH_SOCK"]
+
+# ~/.ssh is mounted read-only here so the command cannot alter private keys or
+# configuration. A read-only ~/.ssh also means ssh cannot record a new host key.
+# If you want that, create ~/.ssh/known_hosts first and grant just that file:
+# writable = ["~/.ssh/known_hosts"]
+#
+# If you use an SSH agent, its socket must be visible too. For a typical system
+# agent that means adding the socket's directory (for example /run/user/1000)
+# to readable; inheriting SSH_AUTH_SOCK alone only supplies the path string.

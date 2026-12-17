@@ -1,0 +1,4 @@
+# A deliberately conservative Python profile: read the project and common user
+# library locations, but do not write or use the network. Scripts that need to
+# write files or install packages need an explicit extension.
+readable = [".", "~/.local/lib", "~/.local/share/uv/python"]

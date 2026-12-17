@@ -1,0 +1,5 @@
+# Editing a project: user configuration is readable and the project is
+# writable. There is no network access. Plugins or external tools that need
+# other host files must be granted explicitly.
+readable = ["~/.vimrc", "~/.vim", "~/.config/vim", "/etc/vimrc", "/etc/vim"]
+writable = ["."]
