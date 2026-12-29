@@ -1,0 +1,6 @@
+# Local journal reads and follows. Host log paths are not part of the default
+# runtime baseline, so they are granted only for journal commands. Whether the
+# entries are readable still depends on the host's normal permissions.
+readable = ["~/.config/opencode", "~/.cargo/bin"]
+writable = [".", "~/.local/share/opencode"]
+network = true

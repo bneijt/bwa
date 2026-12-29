@@ -64,10 +64,7 @@ fn run() -> Result<i32> {
             if result.fallback_written {
                 println!("wrote {}", result.fallback_path.display());
             } else {
-                println!(
-                    "kept existing fallback {}",
-                    result.fallback_path.display()
-                );
+                println!("kept existing fallback {}", result.fallback_path.display());
             }
             Ok(0)
         }

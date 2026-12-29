@@ -22,13 +22,10 @@ pub struct Cli {
     pub command: Vec<OsString>,
 }
 
-pub fn parse(
-    args: impl IntoIterator<Item = OsString>,
-) -> std::result::Result<Cli, clap::Error> {
+pub fn parse(args: impl IntoIterator<Item = OsString>) -> std::result::Result<Cli, clap::Error> {
     let mut command = cli_command();
-    let matches = command.try_get_matches_from_mut(
-        std::iter::once(OsString::from("bwa")).chain(args),
-    )?;
+    let matches =
+        command.try_get_matches_from_mut(std::iter::once(OsString::from("bwa")).chain(args))?;
 
     let fallback = matches.get_one::<OsString>("fallback").cloned();
     if let Some(name) = &fallback {
